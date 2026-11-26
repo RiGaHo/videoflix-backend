@@ -1,0 +1,15 @@
+[tool.ruff]
+line-length = 79
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "T20"]
+
+[tool.coverage.run]
+source = ["core", "auth_app", "video_app"]
+omit = ["*/migrations/*", "*/tests/*"]
+data_file = "/tmp/videoflix.coverage"
+
+[tool.coverage.report]
+show_missing = true
