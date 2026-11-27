@@ -1,8 +1,12 @@
 """Account input validation and documented representations."""
 
+from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError
 from rest_framework import serializers
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from auth_app.models import User
 from auth_app.services import INVALID_INPUT, register_user
@@ -50,3 +54,45 @@ class RegistrationSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         user, token = instance
         return {"user": {"id": user.pk, "email": user.email}, "token": token}
+
+
+class LoginSerializer(serializers.Serializer):
+    """Validate email credentials without revealing account state."""
+
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        user = authenticate(
+            request=self.context.get("request"),
+            email=attrs["email"].lower(), password=attrs["password"],
+        )
+        if user is None:
+            raise serializers.ValidationError(INVALID_INPUT)
+        refresh = RefreshToken.for_user(user)
+        return {
+            "user": user, "refresh": refresh, "access": refresh.access_token,
+        }
+
+
+class RefreshSerializer(TokenRefreshSerializer):
+    """Translate invalid JWTs to the documented HTTP 401 response."""
+
+    def validate(self, attrs):
+        try:
+            return super().validate(attrs)
+        except TokenError as error:
+            raise InvalidToken() from error
+
+
+class LogoutSerializer(serializers.Serializer):
+    """Invalidate a refresh token without requiring an access token."""
+
+    refresh = serializers.CharField()
+
+    def validate(self, attrs):
+        try:
+            RefreshToken(attrs["refresh"]).blacklist()
+        except TokenError as error:
+            raise InvalidToken() from error
+        return attrs
