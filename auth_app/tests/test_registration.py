@@ -87,3 +87,11 @@ class RegistrationTests(APITestCase):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 400)
         self.assertFalse(User.objects.get().is_active)
+
+    def test_registration_preserves_password_whitespace(self):
+        self.payload["password"] = "  secure password  "
+        self.payload["confirmed_password"] = self.payload["password"]
+        self.assertEqual(self.register().status_code, 201)
+        user = User.objects.get()
+        self.assertTrue(user.check_password(self.payload["password"]))
+        self.assertFalse(user.check_password(self.payload["password"].strip()))

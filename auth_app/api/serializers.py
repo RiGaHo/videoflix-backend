@@ -20,12 +20,16 @@ from auth_app.services import (
 class RegistrationSerializer(serializers.ModelSerializer):
     """Create inactive accounts and return the required activation token."""
 
-    confirmed_password = serializers.CharField(write_only=True)
+    confirmed_password = serializers.CharField(
+        write_only=True, trim_whitespace=False
+    )
 
     class Meta:
         model = User
         fields = ["email", "password", "confirmed_password"]
-        extra_kwargs = {"password": {"write_only": True}}
+        extra_kwargs = {
+            "password": {"write_only": True, "trim_whitespace": False},
+        }
 
     def run_validation(self, data=serializers.empty):
         """Use the same public error for all invalid registration inputs."""
