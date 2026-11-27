@@ -9,7 +9,12 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from auth_app.models import User
-from auth_app.services import INVALID_INPUT, register_user
+from auth_app.services import (
+    INVALID_INPUT,
+    register_user,
+    reset_password,
+    send_reset_email,
+)
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
@@ -96,3 +101,32 @@ class LogoutSerializer(serializers.Serializer):
         except TokenError as error:
             raise InvalidToken() from error
         return attrs
+
+
+class PasswordResetSerializer(serializers.Serializer):
+    """Accept an email without disclosing whether an account exists."""
+
+    email = serializers.EmailField()
+
+    def create(self, validated_data):
+        send_reset_email(validated_data["email"])
+        return validated_data
+
+
+class PasswordConfirmSerializer(serializers.Serializer):
+    """Validate matching passwords before consuming a reset link."""
+
+    new_password = serializers.CharField(trim_whitespace=False)
+    confirm_password = serializers.CharField(trim_whitespace=False)
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError(INVALID_INPUT)
+        validate_password(attrs["new_password"])
+        return attrs
+
+    def create(self, validated_data):
+        return reset_password(
+            self.context["uidb64"], self.context["token"],
+            validated_data["new_password"],
+        )

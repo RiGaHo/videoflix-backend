@@ -2,6 +2,7 @@
 
 from functools import partial
 
+from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
 from django.utils.http import urlsafe_base64_decode
 from rest_framework.exceptions import ValidationError
@@ -45,3 +46,22 @@ def activate_user(uidb64, token):
         raise ValidationError(INVALID_INPUT)
     user.is_active = True
     user.save(update_fields=["is_active"])
+
+
+def send_reset_email(email):
+    """Send reset links only for active accounts with usable passwords."""
+    user = User.objects.filter(email__iexact=email, is_active=True).first()
+    if user is not None and user.has_usable_password():
+        token = default_token_generator.make_token(user)
+        send_account_email(user, token, "reset")
+
+
+@transaction.atomic
+def reset_password(uidb64, token, password):
+    """Consume a Django reset token by replacing the password hash."""
+    user = token_user(uidb64, token, default_token_generator)
+    if not user.is_active or not user.has_usable_password():
+        raise ValidationError(INVALID_INPUT)
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    return user

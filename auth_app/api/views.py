@@ -1,6 +1,6 @@
 """Public account endpoints with explicitly declared permissions."""
 
-from rest_framework.generics import CreateAPIView
+from rest_framework.generics import CreateAPIView, GenericAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,6 +12,8 @@ from .cookies import clear_token_cookies, refresh_cookie, set_token_cookie
 from .serializers import (
     LoginSerializer,
     LogoutSerializer,
+    PasswordConfirmSerializer,
+    PasswordResetSerializer,
     RefreshSerializer,
     RegistrationSerializer,
 )
@@ -77,3 +79,34 @@ class LogoutView(TokenViewBase):
         )})
         clear_token_cookies(response)
         return response
+
+
+class PasswordResetView(GenericAPIView):
+    serializer_class = PasswordResetSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({
+            "detail": "An email has been sent to reset your password.",
+        })
+
+
+class PasswordConfirmView(GenericAPIView):
+    serializer_class = PasswordConfirmSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get_serializer_context(self):
+        return super().get_serializer_context() | self.kwargs
+
+    def post(self, request, uidb64, token):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({
+            "detail": "Your Password has been successfully reset.",
+        })
