@@ -1,0 +1,6 @@
+logo.png is a PNG rendering of EmailTemplates_Backend/Logo.svg from the
+Developer Akademie Videoflix frontend. The email templates follow the supplied
+activation and password reset design references.
+Copyright (c) 2025 Developer Akademie GmbH.
+Developer Akademie Learning License (Non-commercial); see /LICENSE.md.
+Developed as part of the Developer Akademie GmbH advanced training program.

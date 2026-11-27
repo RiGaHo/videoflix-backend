@@ -1,0 +1,11 @@
+{% extends "auth_app/base.html" %}
+{% block title %}Confirm your email{% endblock %}
+{% block content %}
+<p style="text-align:center;">{% include "auth_app/logo.html" %}</p>
+<p>Dear <span style="color:#303ae5;">{{ user.email }}</span>,<br>
+Thank you for registering with <span style="color:#303ae5;">Videoflix</span>.
+To complete your registration and verify your email address, please click the link below:</p>
+<p style="padding:16px 0;"><a href="{{ link }}" style="display:inline-block;padding:12px 24px;border-radius:32px;background:#303ae5;color:#fff;font-weight:bold;text-decoration:none;">Activate account</a></p>
+<p>If you did not create an account with us, please disregard this email.</p>
+<p>Best regards,</p><p>Your Videoflix Team.</p>
+{% endblock %}
