@@ -7,3 +7,6 @@ class VideoAppConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "video_app"
     verbose_name = "Videos"
+
+    def ready(self):
+        from . import signals  # noqa: F401
