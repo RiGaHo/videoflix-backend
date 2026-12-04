@@ -7,8 +7,7 @@ from django.core.cache import cache
 from video_app.cache import cached_videos
 from video_app.files import remove_assets
 from video_app.models import Video
-from video_app.signals import enqueue_video
-from video_app.tasks import publish_record
+from video_app.tasks import enqueue_video, publish_record
 
 from .base import VideoTestCase
 
@@ -16,7 +15,7 @@ from .base import VideoTestCase
 class VideoLifecycleTests(VideoTestCase):
     def test_default_queue_receives_conversion_job(self):
         video = self.make_video()
-        with patch("video_app.signals.django_rq.get_queue") as get_queue:
+        with patch("video_app.tasks.django_rq.get_queue") as get_queue:
             enqueue_video(video.pk, video.source.name)
         get_queue.assert_called_once_with("default")
         args = get_queue.return_value.enqueue.call_args.args
@@ -25,7 +24,7 @@ class VideoLifecycleTests(VideoTestCase):
 
     def test_queue_failure_is_recorded(self):
         video = self.make_video()
-        with patch("video_app.signals.django_rq.get_queue") as get_queue:
+        with patch("video_app.tasks.django_rq.get_queue") as get_queue:
             get_queue.side_effect = ConnectionError("queue unavailable")
             with self.assertRaises(ConnectionError):
                 enqueue_video(video.pk, video.source.name)

@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+import django_rq
 from django.conf import settings
 from django.db import transaction
 
@@ -94,3 +95,24 @@ def record_failure(videos, error):
     videos.update(status=Video.Status.FAILED, processing_error=detail)
     invalidate_catalogue()
     logger.exception("Video conversion failed")
+
+
+def schedule_video(video):
+    """Persist pending state even when a caller saved only the source field."""
+    Video.objects.filter(pk=video.pk).update(
+        status=Video.Status.PENDING, processing_error=""
+    )
+    transaction.on_commit(partial(enqueue_video, video.pk, video.source.name))
+
+
+def enqueue_video(video_id, source_name):
+    """Record queue failures on the video as well as in the server log."""
+    try:
+        queue = django_rq.get_queue("default")
+        queue.enqueue(process_video, video_id, source_name)
+    except Exception as error:
+        Video.objects.filter(pk=video_id, source=source_name).update(
+            status=Video.Status.FAILED, processing_error=str(error)
+        )
+        logger.exception("Could not enqueue video %s", video_id)
+        raise

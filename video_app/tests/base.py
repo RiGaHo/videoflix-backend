@@ -24,7 +24,7 @@ class VideoTestCase(APITestCase):
         self.enterContext(override)
         self.addCleanup(cache.clear)
         cache.clear()
-        queued = patch("video_app.signals.enqueue_video")
+        queued = patch("video_app.tasks.enqueue_video")
         self.queue = self.enterContext(queued)
 
     def make_video(self, **changes):

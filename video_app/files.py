@@ -28,3 +28,11 @@ def remove_assets(source="", thumbnail="", hls_directory=""):
             shutil.rmtree(path, ignore_errors=True)
         else:
             path.unlink(missing_ok=True)
+
+
+def clean_replaced_uploads(previous, current):
+    """Delete superseded uploads after the replacement is committed."""
+    source = previous.source.name if previous.source != current.source else ""
+    thumbnail = (previous.thumbnail.name
+                 if previous.thumbnail != current.thumbnail else "")
+    remove_assets(source=source, thumbnail=thumbnail)
