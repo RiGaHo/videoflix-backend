@@ -9,6 +9,7 @@ class ActivationTokenGenerator(PasswordResetTokenGenerator):
     key_salt = "auth_app.tokens.ActivationTokenGenerator"
 
     def _make_hash_value(self, user, timestamp):
+        """Bind tokens to account state to prevent reuse after activation."""
         value = super()._make_hash_value(user, timestamp)
         return f"{value}{user.is_active}"
 

@@ -10,7 +10,9 @@ from .base import VideoTestCase
 
 
 class VideoAPITests(VideoTestCase):
+    """Protect catalogue, media access and cache response contracts."""
     def ready_video(self, **changes):
+        """Prepare published media fixtures without running conversion."""
         video = self.make_video(**changes)
         directory = self.media / "hls" / str(video.pk) / "480p"
         directory.mkdir(parents=True)
@@ -25,6 +27,7 @@ class VideoAPITests(VideoTestCase):
         return video
 
     def test_authentication_required_for_all_video_endpoints(self):
+        """Protect catalogue and HLS access from missing or invalid tokens."""
         video = self.ready_video()
         paths = ["/api/video/", f"/api/video/{video.pk}/480p/index.m3u8",
                  f"/api/video/{video.pk}/480p/000.ts/"]
@@ -35,6 +38,7 @@ class VideoAPITests(VideoTestCase):
         self.assertEqual(self.client.get(paths[0]).status_code, 401)
 
     def test_list_structure_sorting_and_thumbnail_url(self):
+        """Verify catalogue ordering and frontend-compatible metadata."""
         first = self.ready_video(title="Earlier")
         latest = self.ready_video(title="Latest")
         self.authenticate()
@@ -46,6 +50,7 @@ class VideoAPITests(VideoTestCase):
         self.assert_metadata(response.data[0], latest.pk)
 
     def assert_metadata(self, item, video_id):
+        """Check catalogue fields, types and the public thumbnail URL."""
         self.assertEqual(list(item), [
             "id", "created_at", "title", "description",
             "thumbnail_url", "category",
@@ -58,6 +63,7 @@ class VideoAPITests(VideoTestCase):
                          f"http://testserver/media/thumbnails/{video_id}.jpg")
 
     def test_playlist_and_segment_contents(self):
+        """Preserve HLS payload bytes and media content types."""
         video = self.ready_video()
         self.authenticate()
         base = f"/api/video/{video.pk}/480p/"
@@ -72,6 +78,7 @@ class VideoAPITests(VideoTestCase):
         self.assertEqual(self.file_bytes(segment), b"\x47segment-fixture")
 
     def test_missing_files_and_invalid_references(self):
+        """Keep unavailable or unsupported media requests as HTTP 404."""
         video = self.ready_video()
         self.authenticate()
         paths = [f"{video.pk}/360p/index.m3u8", "99999/480p/index.m3u8",
@@ -83,6 +90,7 @@ class VideoAPITests(VideoTestCase):
                 self.assertEqual(response.status_code, 404)
 
     def test_playlist_route_has_no_trailing_slash(self):
+        """Protect the distinct playlist and segment slash conventions."""
         match = resolve("/api/video/1/480p/index.m3u8")
         self.assertEqual(match.url_name, "playlist")
         segment = resolve("/api/video/1/480p/000.ts/")
@@ -91,6 +99,7 @@ class VideoAPITests(VideoTestCase):
             resolve("/api/video/1/480p/000.ts")
 
     def test_thumbnail_served_without_exposing_source(self):
+        """Keep thumbnails public while source uploads remain inaccessible."""
         video = self.ready_video()
         directory = self.media / "thumbnails"
         directory.mkdir()
@@ -103,6 +112,7 @@ class VideoAPITests(VideoTestCase):
         self.assertEqual(source.status_code, 404)
 
     def test_redis_cache_invalidates_on_metadata_change(self):
+        """Verify cached catalogue reads reflect committed metadata edits."""
         video = self.ready_video()
         self.authenticate()
         self.client.get("/api/video/")

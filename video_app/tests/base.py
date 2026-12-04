@@ -14,7 +14,9 @@ from video_app.models import Video
 
 
 class VideoTestCase(APITestCase):
+    """Isolate video test media, cache keys and queued work."""
     def setUp(self):
+        """Prepare disposable media and cache state with a mocked queue."""
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.media = Path(temporary.name)
@@ -28,12 +30,14 @@ class VideoTestCase(APITestCase):
         self.queue = self.enterContext(queued)
 
     def make_video(self, **changes):
+        """Create a video and run commit callbacks for lifecycle assertions."""
         values = {"title": "Film", "description": "Description",
                   "category": "Drama", "source": "sources/test.mp4"}
         with self.captureOnCommitCallbacks(execute=True):
             return Video.objects.create(**(values | changes))
 
     def authenticate(self):
+        """Establish real JWT cookies for protected media requests."""
         self.user = User.objects.create_user(
             email="viewer@example.com", password="securepassword"
         )
@@ -43,5 +47,6 @@ class VideoTestCase(APITestCase):
         self.assertEqual(response.status_code, 200)
 
     def file_bytes(self, response):
+        """Collect streamed response chunks for media content assertions."""
         content = b"".join(response.streaming_content)
         return content

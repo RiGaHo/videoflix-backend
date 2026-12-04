@@ -8,7 +8,9 @@ from video_app.models import Video
 
 
 class VideoModelTests(TestCase):
+    """Protect video metadata defaults and admin upload availability."""
     def test_newest_video_first(self):
+        """Verify stable catalogue ordering and initial processing state."""
         first = Video.objects.create(
             title="First", description="Earlier film", category="Drama",
             source="sources/first.mp4",
@@ -22,6 +24,7 @@ class VideoModelTests(TestCase):
         self.assertEqual(second.status, Video.Status.PENDING)
 
     def test_video_admin_is_available(self):
+        """Ensure administrators can access source and thumbnail uploads."""
         user = User.objects.create_superuser(
             email="admin@example.com", password="securepassword"
         )

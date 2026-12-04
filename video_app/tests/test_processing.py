@@ -14,7 +14,9 @@ from .base import VideoTestCase
 
 
 class ProcessingTests(VideoTestCase):
+    """Protect real encoding, commit-aware scheduling and failure handling."""
     def make_source(self):
+        """Generate a small real video to exercise FFmpeg conversion."""
         source = self.media / "sources/test.mp4"
         source.parent.mkdir()
         run_ffmpeg([
@@ -23,6 +25,7 @@ class ProcessingTests(VideoTestCase):
         ])
 
     def test_real_ffmpeg_outputs_all_resolutions(self):
+        """Verify HLS publication and streaming after real encoding."""
         self.make_source()
         video = self.make_video()
         with self.captureOnCommitCallbacks(execute=True):
@@ -36,6 +39,7 @@ class ProcessingTests(VideoTestCase):
         self.assert_streaming(video)
 
     def assert_hls_files(self, video, resolution, height):
+        """Check rendition playlists and playable segments after conversion."""
         directory = self.media / video.hls_directory / resolution
         playlist = (directory / "index.m3u8").read_text()
         self.assertIn("#EXT-X-ENDLIST", playlist)
@@ -49,6 +53,7 @@ class ProcessingTests(VideoTestCase):
             self.assert_video_height(path, height)
 
     def assert_video_height(self, path, height):
+        """Inspect encoded segments for the required H.264 resolution."""
         result = subprocess.run([
             "ffprobe", "-v", "error", "-select_streams", "v:0",
             "-show_entries", "stream=height,codec_name",
@@ -59,6 +64,7 @@ class ProcessingTests(VideoTestCase):
         self.assertEqual(stream["codec_name"], "h264")
 
     def test_conversion_failure_records_error_and_cleans_staging(self):
+        """Check failed encoding records diagnostics without partial output."""
         video = self.make_video()
         error = subprocess.CalledProcessError(
             1, "ffmpeg", stderr=b"invalid input"
@@ -73,6 +79,7 @@ class ProcessingTests(VideoTestCase):
         self.assertFalse(list((self.media / "hls").iterdir()))
 
     def test_metadata_change_does_not_requeue(self):
+        """Avoid unnecessary conversion when only a video title changes."""
         video = self.make_video()
         self.queue.reset_mock()
         video.title = "Edited title"
@@ -81,6 +88,7 @@ class ProcessingTests(VideoTestCase):
         self.queue.assert_not_called()
 
     def test_transaction_rollback_does_not_enqueue(self):
+        """Ensure rolled-back uploads cannot leave queued conversion jobs."""
         with self.captureOnCommitCallbacks(execute=True):
             with self.assertRaises(ValueError), transaction.atomic():
                 Video.objects.create(title="Rollback", source="test.mp4")
@@ -89,6 +97,7 @@ class ProcessingTests(VideoTestCase):
         self.assertFalse(Video.objects.exists())
 
     def test_changed_source_queues_after_commit(self):
+        """Verify replacement work is queued only after the save commits."""
         video = self.make_video()
         self.queue.reset_mock()
         video.source = "sources/replacement.mp4"
@@ -98,12 +107,14 @@ class ProcessingTests(VideoTestCase):
         self.queue.assert_called_once_with(video.pk, video.source.name)
 
     def test_stale_job_does_not_convert_new_source(self):
+        """Prevent obsolete queue arguments from converting a newer upload."""
         video = self.make_video()
         with patch("video_app.tasks.encode_video") as encode:
             process_video(video.pk, "sources/obsolete.mp4")
         encode.assert_not_called()
 
     def test_ready_video_is_not_converted_again(self):
+        """Ensure already published videos are not claimed for conversion."""
         video = self.make_video()
         Video.objects.filter(pk=video.pk).update(status=Video.Status.READY)
         with patch("video_app.tasks.encode_video") as encode:
@@ -111,6 +122,7 @@ class ProcessingTests(VideoTestCase):
         encode.assert_not_called()
 
     def assert_streaming(self, video):
+        """Fetch generated HLS playlists and segments with authentication."""
         self.authenticate()
         for resolution in RESOLUTIONS:
             base = f"/api/video/{video.pk}/{resolution}/"

@@ -25,6 +25,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
+        """Expose signup inputs while keeping passwords out of responses."""
         model = User
         fields = ["email", "password", "confirmed_password"]
         extra_kwargs = {
@@ -41,18 +42,21 @@ class RegistrationSerializer(serializers.ModelSerializer):
             ) from None
 
     def validate_email(self, value):
+        """Normalize the address and reject existing account identities."""
         value = value.lower()
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError(INVALID_INPUT)
         return value
 
     def validate(self, attrs):
+        """Check matching, acceptable passwords before creating an account."""
         if attrs["password"] != attrs.pop("confirmed_password"):
             raise serializers.ValidationError(INVALID_INPUT)
         validate_password(attrs["password"], User(email=attrs["email"]))
         return attrs
 
     def create(self, validated_data):
+        """Register accounts while masking concurrent uniqueness failures."""
         try:
             return register_user(**validated_data)
         except IntegrityError:
@@ -61,6 +65,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
             ) from None
 
     def to_representation(self, instance):
+        """Return account identifiers and the token for the signup API."""
         user, token = instance
         return {"user": {"id": user.pk, "email": user.email}, "token": token}
 
@@ -72,6 +77,7 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate(self, attrs):
+        """Authenticate email credentials and issue the cookie token pair."""
         user = authenticate(
             request=self.context.get("request"),
             email=attrs["email"].lower(), password=attrs["password"],
@@ -88,6 +94,7 @@ class RefreshSerializer(TokenRefreshSerializer):
     """Translate invalid JWTs to the documented HTTP 401 response."""
 
     def validate(self, attrs):
+        """Preserve the API error contract when a refresh token is invalid."""
         try:
             return super().validate(attrs)
         except TokenError as error:
@@ -100,6 +107,7 @@ class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
     def validate(self, attrs):
+        """Blacklist refresh credentials to prevent renewal after logout."""
         try:
             RefreshToken(attrs["refresh"]).blacklist()
         except TokenError as error:
@@ -113,6 +121,7 @@ class PasswordResetSerializer(serializers.Serializer):
     email = serializers.EmailField()
 
     def create(self, validated_data):
+        """Request recovery mail without exposing account eligibility."""
         send_reset_email(validated_data["email"])
         return validated_data
 
@@ -124,12 +133,14 @@ class PasswordConfirmSerializer(serializers.Serializer):
     confirm_password = serializers.CharField(trim_whitespace=False)
 
     def validate(self, attrs):
+        """Reject mismatched or weak passwords before consuming reset links."""
         if attrs["new_password"] != attrs["confirm_password"]:
             raise serializers.ValidationError(INVALID_INPUT)
         validate_password(attrs["new_password"])
         return attrs
 
     def create(self, validated_data):
+        """Use URL credentials to replace the password and consume the link."""
         return reset_password(
             self.context["uidb64"], self.context["token"],
             validated_data["new_password"],

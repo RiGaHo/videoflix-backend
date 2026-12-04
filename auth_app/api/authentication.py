@@ -7,6 +7,7 @@ class CookieJWTAuthentication(JWTAuthentication):
     """Delegate token verification and account checks to Simple JWT."""
 
     def authenticate(self, request):
+        """Verify the access cookie, falling back to header authentication."""
         raw_token = request.COOKIES.get("access_token")
         if raw_token is None:
             return super().authenticate(request)

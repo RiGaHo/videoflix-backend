@@ -7,6 +7,7 @@ class UserManager(DjangoUserManager):
     """Default application usernames to normalized email addresses."""
 
     def _create_user(self, username, email, password, **extra_fields):
+        """Normalize email identities for signup and management commands."""
         email = self.normalize_email(email).lower()
         return super()._create_user(
             username or email, email, password, **extra_fields

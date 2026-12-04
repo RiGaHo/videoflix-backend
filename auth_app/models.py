@@ -16,6 +16,7 @@ class User(AbstractUser):
     objects = UserManager()
 
     class Meta:
+        """Keep account ordering and email uniqueness consistent in storage."""
         verbose_name = "user"
         verbose_name_plural = "users"
         ordering = ["email"]
@@ -24,4 +25,5 @@ class User(AbstractUser):
         ]
 
     def __str__(self):
+        """Identify accounts by email in admin labels and selections."""
         return self.email

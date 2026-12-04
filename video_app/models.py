@@ -10,6 +10,7 @@ class Video(models.Model):
     """An uploaded film and its currently published HLS assets."""
 
     class Status(models.TextChoices):
+        """Define processing states used to coordinate jobs and publication."""
         PENDING = "pending", "Pending"
         PROCESSING = "processing", "Processing"
         READY = "ready", "Ready"
@@ -32,9 +33,11 @@ class Video(models.Model):
     processing_error = models.TextField(blank=True, editable=False)
 
     class Meta:
+        """Order the catalogue newest first with a stable tie breaker."""
         ordering = ["-created_at", "-pk"]
         verbose_name = "video"
         verbose_name_plural = "videos"
 
     def __str__(self):
+        """Use the film title to identify videos in admin selections."""
         return self.title
